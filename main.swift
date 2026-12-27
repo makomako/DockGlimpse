@@ -59,7 +59,16 @@ func collectTileElements(from element: AXUIElement, depth: Int, into elements: i
     guard depth < 6 else { return }
     if let role = axValue(element, kAXRoleAttribute as String) as? String,
        role.contains("DockItem") {
+        // アプリのタイルだけを対象にする。Handoff等のタイルは
+        // AXStatusLabelに端末IDやbundle IDが入るため除外される
+        let subrole = axValue(element, kAXSubroleAttribute as String) as? String
+        if debugMode {
+            let title = axValue(element, kAXTitleAttribute as String) as? String ?? ""
+            print("dock item title=\(title) subrole=\(subrole ?? "-")")
+        }
+        if subrole == nil || subrole == "AXApplicationDockItem" {
         elements.append(element)
+    }
     }
     if let children = axValue(element, kAXChildrenAttribute as String) as? [AXUIElement] {
         for child in children {
