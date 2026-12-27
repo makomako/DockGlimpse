@@ -93,7 +93,11 @@ func currentBadgedTiles() -> [BadgedTile] {
     return cachedTileElements.compactMap { element in
         let badge = (axValue(element, "AXStatusLabel") as? String)?
             .trimmingCharacters(in: .whitespaces) ?? ""
-        guard !badge.isEmpty, badge != "0",
+        // Handoffタイルのようにbundle IDがバッジ文字列に入る場合は対象外
+        let isBundleIDLike = badge.range(
+            of: "^[a-z0-9-]+(\\.[a-z0-9-]+){2,}$",
+            options: [.regularExpression, .caseInsensitive]) != nil
+        guard !badge.isEmpty, badge != "0", !isBundleIDLike,
               let position = axPoint(element, kAXPositionAttribute as String),
               let size = axSize(element, kAXSizeAttribute as String),
               size.width > 0 else { return nil }
