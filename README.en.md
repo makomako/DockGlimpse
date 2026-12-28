@@ -84,6 +84,7 @@ Settings live in the pin menu-bar icon and are saved automatically.
 | Polling Interval | How often badges are read (0.1 / 0.2 / 0.5 / 1.0 s) | 0.5 s |
 | Opacity | Pin opacity (100 / 80 / 60 / 40 / 25%) | 80% |
 | Pin Color | Eight presets, app color, or the color panel | Red (Default) |
+| Pin Border | Thin dark outline around pins | Off |
 | Launch at Login | Register as a login item | Off |
 
 Shorter polling intervals react faster to badge changes but load the
