@@ -182,6 +182,8 @@ final class DotView: NSView {
     var useAppColor = false { didSet { needsDisplay = true } }
     // ピンに薄い黒の縁取りを付けるか（色によらず、オプトイン）
     var pinBorder = false { didSet { needsDisplay = true } }
+    // ピンの頭にネコ耳を付ける
+    var catEars = false { didSet { needsDisplay = true } }
 
     private func effectiveColor(for pin: Pin) -> NSColor {
         if useAppColor, let appColor = pin.appColor { return appColor.nsColor }
@@ -447,15 +449,67 @@ final class DotView: NSView {
         // ▼: 上辺が広く、下端の一点でアプリ位置を指す
         color.setFill()
         let path = NSBezierPath()
-        path.move(to: NSPoint(x: x - 6, y: 10))
-        path.line(to: NSPoint(x: x + 6, y: 10))
-        path.line(to: NSPoint(x: x, y: 2))
-        path.close()
+        if catEars {
+            // ネコ耳モードでは▼の代わりに、画面中央側へ曲がるしっぽ
+            path.move(to: NSPoint(x: x - 2, y: 2))
+            path.curve(to: NSPoint(x: x + 6, y: 15),
+                       controlPoint1: NSPoint(x: x - 4, y: 8),
+                       controlPoint2: NSPoint(x: x - 1, y: 14))
+            path.curve(to: NSPoint(x: x + 2, y: 2),
+                       controlPoint1: NSPoint(x: x + 2, y: 11),
+                       controlPoint2: NSPoint(x: x + 1, y: 6))
+            path.close()
+        } else {
+            path.move(to: NSPoint(x: x - 6, y: 10))
+            path.line(to: NSPoint(x: x + 6, y: 10))
+            path.line(to: NSPoint(x: x, y: 2))
+            path.close()
+        }
         path.fill()
         if pinBorder {
             NSColor.black.withAlphaComponent(0.2).setStroke()
             path.lineWidth = 1
             path.stroke()
+        }
+    }
+
+    // 頭の上側の左右に付くネコ耳。垂直から42°開いて円周に沿わせ、
+    // 付け根は円の内側へ食い込ませて隙間を作らない（先端と同じ重ね方）。
+    // growは縁取り用の拡大分。
+    private func catEarPaths(headRect: NSRect, grow: CGFloat) -> [NSBezierPath] {
+        let radius = headRect.height / 2
+        let center = NSPoint(x: headRect.midX, y: headRect.midY)
+        // 桁が増えて頭が横に伸びたら、耳も端に寄せる
+        let spread = max(0, headRect.width / 2 - radius)
+        let angle = 42 * CGFloat.pi / 180
+        let earLength: CGFloat = 8 + grow
+        let earWidth: CGFloat = 9 + grow * 2
+        return [-1, 1].map { side in
+            let dir = NSPoint(x: CGFloat(side) * sin(angle), y: cos(angle))
+            let tangent = NSPoint(x: CGFloat(side) * cos(angle), y: -sin(angle))
+            // 付け根の中心は円周より少し内側
+            let base = NSPoint(x: center.x + CGFloat(side) * spread + dir.x * (radius - 3),
+                               y: center.y + dir.y * (radius - 3))
+            let left = NSPoint(x: base.x - tangent.x * earWidth / 2,
+                               y: base.y - tangent.y * earWidth / 2)
+            let right = NSPoint(x: base.x + tangent.x * earWidth / 2,
+                                y: base.y + tangent.y * earWidth / 2)
+            let tip = NSPoint(x: base.x + dir.x * (earLength + 3),
+                              y: base.y + dir.y * (earLength + 3))
+            // 耳先は少し丸める。先端を制御点にした二次ベジェでつなぐ。
+            func pulled(_ from: NSPoint) -> NSPoint {
+                let dx = tip.x - from.x, dy = tip.y - from.y
+                let length = hypot(dx, dy)
+                return NSPoint(x: tip.x - dx / length * 2.5,
+                               y: tip.y - dy / length * 2.5)
+            }
+            let ear = NSBezierPath()
+            ear.move(to: left)
+            ear.line(to: pulled(left))
+            ear.curve(to: pulled(right), controlPoint1: tip, controlPoint2: tip)
+            ear.line(to: right)
+            ear.close()
+            return ear
         }
     }
 
@@ -484,28 +538,46 @@ final class DotView: NSView {
         let gap: CGFloat = 8  // 画面の辺から頭までの距離
 
         let headRect: NSRect
-        let tip = NSBezierPath()
         switch pin.edge {
         case .bottom:
             headRect = NSRect(x: pin.point.x - headWidth / 2, y: pin.point.y + gap,
                               width: headWidth, height: headHeight)
-            tip.move(to: NSPoint(x: pin.point.x - 5, y: headRect.minY + 4))
-            tip.line(to: NSPoint(x: pin.point.x + 5, y: headRect.minY + 4))
-            tip.line(to: NSPoint(x: pin.point.x, y: pin.point.y + 1))
         case .left:
             headRect = NSRect(x: pin.point.x + gap, y: pin.point.y - headHeight / 2,
                               width: headWidth, height: headHeight)
-            tip.move(to: NSPoint(x: headRect.minX + 4, y: pin.point.y - 5))
-            tip.line(to: NSPoint(x: headRect.minX + 4, y: pin.point.y + 5))
-            tip.line(to: NSPoint(x: pin.point.x + 1, y: pin.point.y))
         case .right:
             headRect = NSRect(x: pin.point.x - gap - headWidth, y: pin.point.y - headHeight / 2,
                               width: headWidth, height: headHeight)
-            tip.move(to: NSPoint(x: headRect.maxX - 4, y: pin.point.y - 5))
-            tip.line(to: NSPoint(x: headRect.maxX - 4, y: pin.point.y + 5))
-            tip.line(to: NSPoint(x: pin.point.x - 1, y: pin.point.y))
         }
-        tip.close()
+        // ローカル座標（u=辺方向、v=画面中央向き）から実座標へ
+        func local(_ u: CGFloat, _ v: CGFloat) -> NSPoint {
+            switch pin.edge {
+            case .bottom: return NSPoint(x: pin.point.x + u, y: pin.point.y + v)
+            case .left: return NSPoint(x: pin.point.x + v, y: pin.point.y + u)
+            case .right: return NSPoint(x: pin.point.x - v, y: pin.point.y + u)
+            }
+        }
+        // 先端。ネコ耳モードでは曲がったしっぽになる。
+        func tipPath(grow: CGFloat) -> NSBezierPath {
+            let path = NSBezierPath()
+            if catEars {
+                // 細いS字のしっぽ。先端は少し横へ流れる。
+                path.move(to: local(-1 - grow, gap + 4))
+                path.curve(to: local(6, 1 - grow),
+                           controlPoint1: local(-4 - grow, 7),
+                           controlPoint2: local(-1, 1))
+                path.curve(to: local(2 + grow, gap + 4),
+                           controlPoint1: local(2, 5),
+                           controlPoint2: local(1 + grow, 9))
+            } else {
+                path.move(to: local(-5 - grow, gap + 4))
+                path.line(to: local(5 + grow, gap + 4))
+                path.line(to: local(0, 1 - grow))
+            }
+            path.close()
+            return path
+        }
+        let tip = tipPath(grow: 0)
 
         let head = NSBezierPath(roundedRect: headRect, xRadius: headHeight / 2, yRadius: headHeight / 2)
         if pinBorder {
@@ -516,28 +588,43 @@ final class DotView: NSView {
                 roundedRect: headRect.insetBy(dx: -1, dy: -1),
                 xRadius: headHeight / 2 + 1, yRadius: headHeight / 2 + 1)
             borderHead.fill()
-            let borderTip = NSBezierPath()
-            switch pin.edge {
-            case .bottom:
-                borderTip.move(to: NSPoint(x: pin.point.x - 6, y: headRect.minY + 4))
-                borderTip.line(to: NSPoint(x: pin.point.x + 6, y: headRect.minY + 4))
-                borderTip.line(to: NSPoint(x: pin.point.x, y: pin.point.y))
-            case .left:
-                borderTip.move(to: NSPoint(x: headRect.minX + 4, y: pin.point.y - 6))
-                borderTip.line(to: NSPoint(x: headRect.minX + 4, y: pin.point.y + 6))
-                borderTip.line(to: NSPoint(x: pin.point.x, y: pin.point.y))
-            case .right:
-                borderTip.move(to: NSPoint(x: headRect.maxX - 4, y: pin.point.y - 6))
-                borderTip.line(to: NSPoint(x: headRect.maxX - 4, y: pin.point.y + 6))
-                borderTip.line(to: NSPoint(x: pin.point.x, y: pin.point.y))
-            }
-            borderTip.close()
+            let borderTip = tipPath(grow: 1)
             borderTip.fill()
+            if catEars {
+                for ear in catEarPaths(headRect: headRect.insetBy(dx: -1, dy: -1), grow: 1) {
+                    ear.fill()
+                }
+            }
         }
         color.setFill()
         tip.fill()
         head.fill()
+        if catEars {
+            for ear in catEarPaths(headRect: headRect, grow: 0) {
+                ear.fill()
+            }
+        }
 
+        if catEars {
+            // 髭はピンの色で、頬から左右へ2本ずつ。
+            let spread = max(0, headWidth / 2 - headHeight / 2)
+            func drawWhiskers(lineWidth: CGFloat, color: NSColor) {
+                color.setStroke()
+                for side in [-1, 1] {
+                    for dy in [1, -2] {
+                        let whisker = NSBezierPath()
+                        let startX = headRect.midX + CGFloat(side) * (spread + 7)
+                        whisker.move(to: NSPoint(x: startX, y: headRect.midY + CGFloat(dy)))
+                        whisker.line(to: NSPoint(x: startX + CGFloat(side) * 9,
+                                                 y: headRect.midY + CGFloat(dy) + (dy > 0 ? 1.5 : -1.5)))
+                        whisker.lineWidth = lineWidth
+                        whisker.lineCapStyle = .round
+                        whisker.stroke()
+                    }
+                }
+            }
+            drawWhiskers(lineWidth: 1.5, color: color)
+        }
         if !text.isEmpty {
             let textRect = NSRect(x: headRect.midX - textSize.width / 2,
                                   y: headRect.midY - textSize.height / 2,
@@ -765,6 +852,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         borderItem.target = self
         borderItem.state = UserDefaults.standard.bool(forKey: "pinBorder") ? .on : .off
         colorMenu.addItem(borderItem)
+        let earsItem = NSMenuItem(title: L("menu.catEars"),
+                                  action: #selector(toggleCatEars(_:)),
+                                  keyEquivalent: "")
+        earsItem.target = self
+        earsItem.state = UserDefaults.standard.bool(forKey: "catEars") ? .on : .off
+        colorMenu.addItem(earsItem)
         colorItem.submenu = colorMenu
         self.colorMenu = colorMenu
         menu.addItem(colorItem)
@@ -937,6 +1030,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dotViews.forEach { $0.pinBorder = newValue }
     }
 
+    @objc private func toggleCatEars(_ sender: NSMenuItem) {
+        let newValue = !UserDefaults.standard.bool(forKey: "catEars")
+        UserDefaults.standard.set(newValue, forKey: "catEars")
+        sender.state = newValue ? .on : .off
+        dotViews.forEach { $0.catEars = newValue }
+    }
+
     @objc private func setAppColorMode(_ sender: NSMenuItem) {
         UserDefaults.standard.set(true, forKey: "useAppColor")
         dotViews.forEach { $0.useAppColor = true }
@@ -1066,6 +1166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             view.pinColor = currentPinColor()
             view.useAppColor = UserDefaults.standard.bool(forKey: "useAppColor")
             view.pinBorder = UserDefaults.standard.bool(forKey: "pinBorder")
+            view.catEars = UserDefaults.standard.bool(forKey: "catEars")
             view.hideNearPointer = UserDefaults.standard.bool(forKey: "hideNearPointer")
             window.contentView = view
             window.orderFrontRegardless()

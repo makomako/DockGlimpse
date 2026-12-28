@@ -85,6 +85,7 @@ Settings live in the pin menu-bar icon and are saved automatically.
 | Opacity | Pin opacity (100 / 80 / 60 / 40 / 25%) | 80% |
 | Pin Color | Eight presets, app color, or the color panel | Red (Default) |
 | Pin Border | Thin dark outline around pins | Off |
+| Cat Ears | Cat ears on the pin head | Off |
 | Launch at Login | Register as a login item | Off |
 
 Shorter polling intervals react faster to badge changes but load the
