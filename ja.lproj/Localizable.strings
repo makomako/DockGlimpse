@@ -26,3 +26,6 @@
 "color.app" = "アプリの色";
 "menu.pinBorder" = "ピンに縁取り";
 "menu.catEars" = "ネコ耳";
+"menu.remind" = "リマインド";
+"menu.remindOff" = "オフ";
+"menu.remindMinutes" = "%d分ごと";

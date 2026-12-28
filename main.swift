@@ -673,6 +673,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // バッジ変化の検知用。初回は基準を作るだけで跳ねさせない。
     private var previousBadges: [String: String] = [:]
     private var bounceStarts: [String: Date] = [:]
+    // リマインド用。バッジが最後に変わった時刻（タイルごと）
+    private var lastBadgeChange: [String: Date] = [:]
     private var popStarts: [String: Date] = [:]
     private var hasBadgeBaseline = false
 
@@ -773,6 +775,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         popItem.target = self
         popItem.state = UserDefaults.standard.bool(forKey: "popNewBadge") ? .on : .off
         menu.addItem(popItem)
+        let remindItem = NSMenuItem(title: L("menu.remind"), action: nil, keyEquivalent: "")
+        let remindMenu = NSMenu()
+        for minutes in [0, 5, 15, 30, 60] {
+            let item = NSMenuItem(
+                title: minutes == 0 ? L("menu.remindOff")
+                    : String(format: L("menu.remindMinutes"), minutes),
+                action: #selector(setRemindInterval(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = minutes
+            item.state = UserDefaults.standard.integer(forKey: "remindMinutes") == minutes ? .on : .off
+            remindMenu.addItem(item)
+        }
+        remindItem.submenu = remindMenu
+        menu.addItem(remindItem)
         let hoverItem = NSMenuItem(title: L("menu.hideNearPointer"),
                                    action: #selector(toggleHideNearPointer(_:)),
                                    keyEquivalent: "")
@@ -915,6 +931,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let newValue = !UserDefaults.standard.bool(forKey: "animateBounce")
         UserDefaults.standard.set(newValue, forKey: "animateBounce")
         sender.state = newValue ? .on : .off
+    }
+
+    @objc private func setRemindInterval(_ sender: NSMenuItem) {
+        guard let minutes = sender.representedObject as? Int else { return }
+        UserDefaults.standard.set(minutes, forKey: "remindMinutes")
+        sender.menu?.items.forEach {
+            $0.state = ($0.representedObject as? Int) == minutes ? .on : .off
+        }
+        // 設定した時点から数え直す
+        lastBadgeChange = lastBadgeChange.mapValues { _ in Date() }
     }
 
     @objc private func togglePopNewBadge(_ sender: NSMenuItem) {
@@ -1278,12 +1304,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let bounceEnabled = UserDefaults.standard.bool(forKey: "animateBounce")
             let popEnabled = UserDefaults.standard.bool(forKey: "popNewBadge")
             for (id, badge) in currentBadges where previousBadges[id] != badge {
+                lastBadgeChange[id] = now
                 if previousBadges[id] == nil, popEnabled {
                     // 新規バッジ（0→n）は跳ねではなくポップさせる
                     popStarts[id] = now
                 } else if bounceEnabled {
                     bounceStarts[id] = now
                 }
+            }
+        }
+        // 初回や新規タイルは今を基準にする
+        for id in currentBadges.keys where lastBadgeChange[id] == nil {
+            lastBadgeChange[id] = now
+        }
+        lastBadgeChange = lastBadgeChange.filter { currentBadges[$0.key] != nil }
+        // リマインド: しばらく変わっていないバッジを小さく跳ねさせる
+        let remindMinutes = UserDefaults.standard.integer(forKey: "remindMinutes")
+        if remindMinutes > 0 {
+            for (id, changed) in lastBadgeChange
+            where now.timeIntervalSince(changed) >= Double(remindMinutes) * 60 {
+                bounceStarts[id] = now
+                lastBadgeChange[id] = now
             }
         }
         previousBadges = currentBadges

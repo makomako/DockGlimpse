@@ -26,3 +26,6 @@
 "color.app" = "App Color";
 "menu.pinBorder" = "Pin Border";
 "menu.catEars" = "Cat Ears";
+"menu.remind" = "Remind";
+"menu.remindOff" = "Off";
+"menu.remindMinutes" = "Every %d min";

@@ -86,6 +86,7 @@ Settings live in the pin menu-bar icon and are saved automatically.
 | Pin Color | Eight presets, app color, or the color panel | Red (Default) |
 | Pin Border | Thin dark outline around pins | Off |
 | Cat Ears | Cat ears on the pin head | Off |
+| Remind | Periodically bounce unchanged badges (suppressed by Reduce Motion) | Off |
 | Launch at Login | Register as a login item | Off |
 
 Shorter polling intervals react faster to badge changes but load the
@@ -101,7 +102,7 @@ Dock a little more. 0.5 s is usually plenty.
 3. When the Dock appears, the edges no longer coincide, so the pins
    disappear on their own
 
-DockGlimpse reads only app names, badges, and positions of Dock tiles.
+DockGlimpse reads only the app name, badge, position, and app location of Dock tiles. With "App Color" selected, it also reads the app icon to pick a color.
 There is no network traffic. The tile list is cached, tile additions
 and removals are picked up immediately via Dock change notifications
 (AXObserver), and because badge changes themselves produce no
