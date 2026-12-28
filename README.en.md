@@ -34,7 +34,7 @@ count. When the Dock appears, the pins go away.
 - **Text badges** — non-numeric badges ("NEW", "!", …) are shown as-is
   in the pin head (truncated at nine characters)
 - **Opacity** — 100 / 80 / 60 / 40 / 25%
-- **Pin color** — eight presets that follow light/dark mode, the app icon's color, or any
+- **Pin color** — eight presets that follow light/dark mode, the app icon's color (white/gray icons stay white/gray), or any
   color from the standard macOS color panel. Bright colors switch
   the count to black text
 - **Multiple displays** — pins appear only on the display with the Dock

@@ -180,6 +180,8 @@ final class DotView: NSView {
     var pinColor: NSColor = .systemRed { didSet { needsDisplay = true } }
     // アプリのアイコンの色をピンごとに使う（取れないアプリはpinColor）
     var useAppColor = false { didSet { needsDisplay = true } }
+    // ピンに薄い黒の縁取りを付けるか（色によらず、オプトイン）
+    var pinBorder = false { didSet { needsDisplay = true } }
 
     private func effectiveColor(for pin: Pin) -> NSColor {
         if useAppColor, let appColor = pin.appColor { return appColor.nsColor }
@@ -450,6 +452,11 @@ final class DotView: NSView {
         path.line(to: NSPoint(x: x, y: 2))
         path.close()
         path.fill()
+        if pinBorder {
+            NSColor.black.withAlphaComponent(0.2).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
     }
 
     private func drawPin(_ pin: Pin) {
@@ -500,9 +507,36 @@ final class DotView: NSView {
         }
         tip.close()
 
+        let head = NSBezierPath(roundedRect: headRect, xRadius: headHeight / 2, yRadius: headHeight / 2)
+        if pinBorder {
+            // 頭と先端を別々にstrokeすると重なりに線が出るため、
+            // ひと回り大きい形を先に描いて縁取りにする。
+            NSColor.black.withAlphaComponent(0.2).setFill()
+            let borderHead = NSBezierPath(
+                roundedRect: headRect.insetBy(dx: -1, dy: -1),
+                xRadius: headHeight / 2 + 1, yRadius: headHeight / 2 + 1)
+            borderHead.fill()
+            let borderTip = NSBezierPath()
+            switch pin.edge {
+            case .bottom:
+                borderTip.move(to: NSPoint(x: pin.point.x - 6, y: headRect.minY + 4))
+                borderTip.line(to: NSPoint(x: pin.point.x + 6, y: headRect.minY + 4))
+                borderTip.line(to: NSPoint(x: pin.point.x, y: pin.point.y))
+            case .left:
+                borderTip.move(to: NSPoint(x: headRect.minX + 4, y: pin.point.y - 6))
+                borderTip.line(to: NSPoint(x: headRect.minX + 4, y: pin.point.y + 6))
+                borderTip.line(to: NSPoint(x: pin.point.x, y: pin.point.y))
+            case .right:
+                borderTip.move(to: NSPoint(x: headRect.maxX - 4, y: pin.point.y - 6))
+                borderTip.line(to: NSPoint(x: headRect.maxX - 4, y: pin.point.y + 6))
+                borderTip.line(to: NSPoint(x: pin.point.x, y: pin.point.y))
+            }
+            borderTip.close()
+            borderTip.fill()
+        }
         color.setFill()
         tip.fill()
-        NSBezierPath(roundedRect: headRect, xRadius: headHeight / 2, yRadius: headHeight / 2).fill()
+        head.fill()
 
         if !text.isEmpty {
             let textRect = NSRect(x: headRect.midX - textSize.width / 2,
@@ -564,7 +598,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         UserDefaults.standard.register(defaults: ["showCount": true, "pollInterval": 0.5,
                                                   "opacity": 0.8, "animateBounce": true, "popNewBadge": true,
-                                                  "transitionMode": "fadeSlide", "hideNearPointer": true,
+                                                  "transitionMode": "fadeSlide", "hideNearPointer": true, "pinBorder": false,
                                                   "fadeEnabled": true])
         setupStatusItem()
         // ポインタ接近でピンを隠すための監視。他アプリ操作中も拾う。
@@ -724,6 +758,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         customItem.target = self
         customItem.representedObject = "カスタム"
         colorMenu.addItem(customItem)
+        colorMenu.addItem(.separator())
+        let borderItem = NSMenuItem(title: L("menu.pinBorder"),
+                                    action: #selector(togglePinBorder(_:)),
+                                    keyEquivalent: "")
+        borderItem.target = self
+        borderItem.state = UserDefaults.standard.bool(forKey: "pinBorder") ? .on : .off
+        colorMenu.addItem(borderItem)
         colorItem.submenu = colorMenu
         self.colorMenu = colorMenu
         menu.addItem(colorItem)
@@ -889,6 +930,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateColorMenuChecks()
     }
 
+    @objc private func togglePinBorder(_ sender: NSMenuItem) {
+        let newValue = !UserDefaults.standard.bool(forKey: "pinBorder")
+        UserDefaults.standard.set(newValue, forKey: "pinBorder")
+        sender.state = newValue ? .on : .off
+        dotViews.forEach { $0.pinBorder = newValue }
+    }
+
     @objc private func setAppColorMode(_ sender: NSMenuItem) {
         UserDefaults.standard.set(true, forKey: "useAppColor")
         dotViews.forEach { $0.useAppColor = true }
@@ -896,8 +944,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refresh()
     }
 
-    // アプリのアイコンから代表色を取る。彩度のある色を色相で集計し、
-    // 一番強い色相の平均を使う。白・グレー主体のアイコンではnil（赤に戻る）。
+    // アプリのアイコンから代表色を取る。色相（＋無彩色）で集計し、
+    // 一番強いグループの平均を使う。白・グレー主体なら白・グレーのピンになる。
     private var appColorCache: [String: PinRGB?] = [:]
 
     private func appColor(for tile: BadgedTile) -> PinRGB? {
@@ -921,20 +969,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
         icon.draw(in: NSRect(origin: .zero, size: size))
         NSGraphicsContext.restoreGraphicsState()
-        // 色相24分割で、彩度を重みに集計する
-        var weight = [Double](repeating: 0, count: 24)
-        var sumR = [Double](repeating: 0, count: 24)
-        var sumG = [Double](repeating: 0, count: 24)
-        var sumB = [Double](repeating: 0, count: 24)
+        // 色相24分割＋無彩色1つで集計する。有彩色は彩度を重みに、
+        // 無彩色（白・グレー・黒）は弱めの重みで数える。
+        // 白い図柄に引っ張られて代表色が白になるのを避けるため。
+        var weight = [Double](repeating: 0, count: 25)
+        var sumR = [Double](repeating: 0, count: 25)
+        var sumG = [Double](repeating: 0, count: 25)
+        var sumB = [Double](repeating: 0, count: 25)
         for y in 0..<64 {
             for x in 0..<64 {
                 guard let c = rep.colorAt(x: x, y: y),
                       c.alphaComponent > 0.5 else { continue }
                 var h: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, a: CGFloat = 0
                 c.getHue(&h, saturation: &sat, brightness: &bri, alpha: &a)
-                guard sat > 0.25, bri > 0.15, bri < 0.98 else { continue }
-                let bin = min(23, Int(h * 24))
-                let w = Double(sat)
+                let bin: Int
+                let w: Double
+                if sat > 0.25, bri > 0.15 {
+                    bin = min(23, Int(h * 24))
+                    w = Double(sat)
+                } else {
+                    bin = 24
+                    w = 0.3
+                }
                 weight[bin] += w
                 sumR[bin] += Double(c.redComponent) * w
                 sumG[bin] += Double(c.greenComponent) * w
@@ -942,7 +998,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
         guard let best = weight.indices.max(by: { weight[$0] < weight[$1] }),
-              weight[best] > 20 else { return nil }
+              weight[best] > 10 else { return nil }
         return PinRGB(r: CGFloat(sumR[best] / weight[best]),
                       g: CGFloat(sumG[best] / weight[best]),
                       b: CGFloat(sumB[best] / weight[best]))
@@ -1009,6 +1065,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             view.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             view.pinColor = currentPinColor()
             view.useAppColor = UserDefaults.standard.bool(forKey: "useAppColor")
+            view.pinBorder = UserDefaults.standard.bool(forKey: "pinBorder")
             view.hideNearPointer = UserDefaults.standard.bool(forKey: "hideNearPointer")
             window.contentView = view
             window.orderFrontRegardless()
