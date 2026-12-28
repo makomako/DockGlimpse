@@ -34,7 +34,7 @@ count. When the Dock appears, the pins go away.
 - **Text badges** — non-numeric badges ("NEW", "!", …) are shown as-is
   in the pin head (truncated at nine characters)
 - **Opacity** — 100 / 80 / 60 / 40 / 25%
-- **Pin color** — eight presets that follow light/dark mode, or any
+- **Pin color** — eight presets that follow light/dark mode, the app icon's color, or any
   color from the standard macOS color panel. Bright colors switch
   the count to black text
 - **Multiple displays** — pins appear only on the display with the Dock
@@ -83,7 +83,7 @@ Settings live in the pin menu-bar icon and are saved automatically.
 | Transition | How pins appear/disappear (none / fade / slide / fade + slide) | Fade + Slide |
 | Polling Interval | How often badges are read (0.1 / 0.2 / 0.5 / 1.0 s) | 0.5 s |
 | Opacity | Pin opacity (100 / 80 / 60 / 40 / 25%) | 80% |
-| Pin Color | Eight presets or the color panel | Red (Default) |
+| Pin Color | Eight presets, app color, or the color panel | Red (Default) |
 | Launch at Login | Register as a login item | Off |
 
 Shorter polling intervals react faster to badge changes but load the

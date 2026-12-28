@@ -23,6 +23,16 @@ struct BadgedTile {
     let badge: String
     // バッジの変化をタイルごとに追うための識別子（アプリ名）
     let id: String
+    // アプリ本体のURL（アイコンの色を取るため。取れないこともある）
+    let appURL: URL?
+}
+
+// ピンごとの色（アプリのアイコンから抽出）。Equatableに保つため成分で持つ。
+struct PinRGB: Equatable {
+    let r: CGFloat
+    let g: CGFloat
+    let b: CGFloat
+    var nsColor: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: 1) }
 }
 
 func axValue(_ element: AXUIElement, _ attribute: String) -> AnyObject? {
@@ -67,8 +77,8 @@ func collectTileElements(from element: AXUIElement, depth: Int, into elements: i
             print("dock item title=\(title) subrole=\(subrole ?? "-")")
         }
         if subrole == nil || subrole == "AXApplicationDockItem" {
-        elements.append(element)
-    }
+            elements.append(element)
+        }
     }
     if let children = axValue(element, kAXChildrenAttribute as String) as? [AXUIElement] {
         for child in children {
@@ -111,15 +121,16 @@ func currentBadgedTiles() -> [BadgedTile] {
               let size = axSize(element, kAXSizeAttribute as String),
               size.width > 0 else { return nil }
         let title = axValue(element, kAXTitleAttribute as String) as? String ?? ""
+        let appURL = axValue(element, kAXURLAttribute as String) as? URL
         if debugMode {
-            print("tile title=\(title) badge='\(badge)' pos=\(position) size=\(size)")
+            print("tile title=\(title) badge='\(badge)' url=\(appURL?.path ?? "-") pos=\(position) size=\(size)")
         }
         // AXは主画面左上原点・y下向き、Cocoaは左下原点・y上向き
         let topY = primaryMaxY - position.y
         let frame = NSRect(x: position.x, y: topY - size.height,
                            width: size.width, height: size.height)
         let id = title.isEmpty ? "\(position.x),\(position.y)" : title
-        return BadgedTile(frame: frame, badge: badge, id: id)
+        return BadgedTile(frame: frame, badge: badge, id: id, appURL: appURL)
     }
 }
 
@@ -130,6 +141,7 @@ final class DotView: NSView {
         let point: NSPoint
         let edge: Edge
         let badge: String
+        let appColor: PinRGB?
         let bounceStart: Date?
         let popStart: Date?
     }
@@ -166,6 +178,13 @@ final class DotView: NSView {
     var showCount = true { didSet { if showCount != oldValue { needsDisplay = true } } }
     var opacity: CGFloat = 1 { didSet { if opacity != oldValue { needsDisplay = true } } }
     var pinColor: NSColor = .systemRed { didSet { needsDisplay = true } }
+    // アプリのアイコンの色をピンごとに使う（取れないアプリはpinColor）
+    var useAppColor = false { didSet { needsDisplay = true } }
+
+    private func effectiveColor(for pin: Pin) -> NSColor {
+        if useAppColor, let appColor = pin.appColor { return appColor.nsColor }
+        return pinColor
+    }
     var reduceMotion = false { didSet { needsDisplay = true } }
     var hideNearPointer = true { didSet { updateHoverTargets() } }
     // ビュー座標でのポインタ位置。画面外の画面では遠い値が入る。
@@ -362,7 +381,7 @@ final class DotView: NSView {
                 }
                 transform.scaleX(by: scale, yBy: scale)
                 transform.concat()
-                drawTriangle(x: 0)
+                drawTriangle(x: 0, color: effectiveColor(for: pin))
                 NSGraphicsContext.restoreGraphicsState()
             }
             if let ring = pop.ring {
@@ -374,7 +393,7 @@ final class DotView: NSView {
                 case .left: center = NSPoint(x: pin.point.x + headOffset, y: pin.point.y)
                 case .right: center = NSPoint(x: pin.point.x - headOffset, y: pin.point.y)
                 }
-                pinColor.withAlphaComponent(ring.alpha).setStroke()
+                effectiveColor(for: pin).withAlphaComponent(ring.alpha).setStroke()
                 let path = NSBezierPath(ovalIn: NSRect(
                     x: center.x - ring.radius, y: center.y - ring.radius,
                     width: ring.radius * 2, height: ring.radius * 2))
@@ -422,9 +441,9 @@ final class DotView: NSView {
         }
     }
 
-    private func drawTriangle(x: CGFloat) {
+    private func drawTriangle(x: CGFloat, color: NSColor) {
         // ▼: 上辺が広く、下端の一点でアプリ位置を指す
-        pinColor.setFill()
+        color.setFill()
         let path = NSBezierPath()
         path.move(to: NSPoint(x: x - 6, y: 10))
         path.line(to: NSPoint(x: x + 6, y: 10))
@@ -444,7 +463,8 @@ final class DotView: NSView {
             : pin.badge
         let font = NSFont.boldSystemFont(ofSize: 11)
         // 明るい色（黄色など）では件数を黒にして読めるようにする
-        let rgb = pinColor.usingColorSpace(.sRGB) ?? pinColor
+        let color = effectiveColor(for: pin)
+        let rgb = color.usingColorSpace(.sRGB) ?? color
         let luminance = 0.299 * rgb.redComponent
             + 0.587 * rgb.greenComponent + 0.114 * rgb.blueComponent
         let attrs: [NSAttributedString.Key: Any] = [
@@ -480,7 +500,7 @@ final class DotView: NSView {
         }
         tip.close()
 
-        pinColor.setFill()
+        color.setFill()
         tip.fill()
         NSBezierPath(roundedRect: headRect, xRadius: headHeight / 2, yRadius: headHeight / 2).fill()
 
@@ -692,6 +712,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             colorMenu.addItem(item)
         }
         colorMenu.addItem(.separator())
+        let appColorItem = NSMenuItem(title: L("color.app"),
+                                      action: #selector(setAppColorMode(_:)),
+                                      keyEquivalent: "")
+        appColorItem.target = self
+        appColorItem.representedObject = "アプリ"
+        colorMenu.addItem(appColorItem)
         let customItem = NSMenuItem(title: L("menu.customColor"),
                                     action: #selector(openColorPanel(_:)),
                                     keyEquivalent: "")
@@ -819,6 +845,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func applyCustomPinColor(_ color: NSColor) {
         let rgb = color.usingColorSpace(.sRGB) ?? color
+        UserDefaults.standard.set(false, forKey: "useAppColor")
+        dotViews.forEach { $0.useAppColor = false }
         UserDefaults.standard.removeObject(forKey: "pinColorPreset")
         UserDefaults.standard.set([Double(rgb.redComponent), Double(rgb.greenComponent),
                                    Double(rgb.blueComponent)], forKey: "pinColor")
@@ -830,9 +858,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let colorMenu = colorMenu else { return }
         let presetName = UserDefaults.standard.string(forKey: "pinColorPreset")
         let hasCustom = UserDefaults.standard.array(forKey: "pinColor") != nil
+        let appColor = UserDefaults.standard.bool(forKey: "useAppColor")
         for item in colorMenu.items {
             guard let name = item.representedObject as? String else { continue }
-            if name == "カスタム" {
+            if name == "アプリ" {
+                item.state = appColor ? .on : .off
+            } else if appColor {
+                item.state = .off
+            } else if name == "カスタム" {
                 item.state = hasCustom ? .on : .off
             } else if name == "赤" {
                 item.state = (presetName == nil && !hasCustom) || presetName == "赤" ? .on : .off
@@ -851,8 +884,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             UserDefaults.standard.set(name, forKey: "pinColorPreset")
         }
-        dotViews.forEach { $0.pinColor = preset.color }
+        UserDefaults.standard.set(false, forKey: "useAppColor")
+        dotViews.forEach { $0.useAppColor = false; $0.pinColor = preset.color }
         updateColorMenuChecks()
+    }
+
+    @objc private func setAppColorMode(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(true, forKey: "useAppColor")
+        dotViews.forEach { $0.useAppColor = true }
+        updateColorMenuChecks()
+        refresh()
+    }
+
+    // アプリのアイコンから代表色を取る。彩度のある色を色相で集計し、
+    // 一番強い色相の平均を使う。白・グレー主体のアイコンではnil（赤に戻る）。
+    private var appColorCache: [String: PinRGB?] = [:]
+
+    private func appColor(for tile: BadgedTile) -> PinRGB? {
+        guard UserDefaults.standard.bool(forKey: "useAppColor"),
+              let url = tile.appURL else { return nil }
+        if let cached = appColorCache[url.path] { return cached }
+        let color = Self.dominantColor(ofIconAt: url)
+        appColorCache[url.path] = color
+        if debugMode { print("app color \(tile.id): \(String(describing: color))") }
+        return color
+    }
+
+    private static func dominantColor(ofIconAt url: URL) -> PinRGB? {
+        let icon = NSWorkspace.shared.icon(forFile: url.path)
+        let size = NSSize(width: 64, height: 64)
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        icon.draw(in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        // 色相24分割で、彩度を重みに集計する
+        var weight = [Double](repeating: 0, count: 24)
+        var sumR = [Double](repeating: 0, count: 24)
+        var sumG = [Double](repeating: 0, count: 24)
+        var sumB = [Double](repeating: 0, count: 24)
+        for y in 0..<64 {
+            for x in 0..<64 {
+                guard let c = rep.colorAt(x: x, y: y),
+                      c.alphaComponent > 0.5 else { continue }
+                var h: CGFloat = 0, sat: CGFloat = 0, bri: CGFloat = 0, a: CGFloat = 0
+                c.getHue(&h, saturation: &sat, brightness: &bri, alpha: &a)
+                guard sat > 0.25, bri > 0.15, bri < 0.98 else { continue }
+                let bin = min(23, Int(h * 24))
+                let w = Double(sat)
+                weight[bin] += w
+                sumR[bin] += Double(c.redComponent) * w
+                sumG[bin] += Double(c.greenComponent) * w
+                sumB[bin] += Double(c.blueComponent) * w
+            }
+        }
+        guard let best = weight.indices.max(by: { weight[$0] < weight[$1] }),
+              weight[best] > 20 else { return nil }
+        return PinRGB(r: CGFloat(sumR[best] / weight[best]),
+                      g: CGFloat(sumG[best] / weight[best]),
+                      b: CGFloat(sumB[best] / weight[best]))
     }
 
     @objc private func openColorPanel(_ sender: NSMenuItem) {
@@ -915,6 +1008,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             view.transitionMode = currentTransitionMode()
             view.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             view.pinColor = currentPinColor()
+            view.useAppColor = UserDefaults.standard.bool(forKey: "useAppColor")
             view.hideNearPointer = UserDefaults.standard.bool(forKey: "hideNearPointer")
             window.contentView = view
             window.orderFrontRegardless()
@@ -1051,19 +1145,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if abs(tile.frame.maxY - f.minY) <= 2,
                    tile.frame.midX >= f.minX, tile.frame.midX <= f.maxX {
                     return DotView.Pin(id: tile.id, point: NSPoint(x: tile.frame.midX - f.minX, y: 0),
-                                       edge: .bottom, badge: tile.badge,
+                                       edge: .bottom, badge: tile.badge, appColor: appColor(for: tile),
                                        bounceStart: bounceStarts[tile.id], popStart: popStarts[tile.id])
                 }
                 if abs(tile.frame.maxX - f.minX) <= 2,
                    tile.frame.midY >= f.minY, tile.frame.midY <= f.maxY {
                     return DotView.Pin(id: tile.id, point: NSPoint(x: 0, y: tile.frame.midY - f.minY),
-                                       edge: .left, badge: tile.badge,
+                                       edge: .left, badge: tile.badge, appColor: appColor(for: tile),
                                        bounceStart: bounceStarts[tile.id], popStart: popStarts[tile.id])
                 }
                 if abs(tile.frame.minX - f.maxX) <= 2,
                    tile.frame.midY >= f.minY, tile.frame.midY <= f.maxY {
                     return DotView.Pin(id: tile.id, point: NSPoint(x: f.width, y: tile.frame.midY - f.minY),
-                                       edge: .right, badge: tile.badge,
+                                       edge: .right, badge: tile.badge, appColor: appColor(for: tile),
                                        bounceStart: bounceStarts[tile.id], popStart: popStarts[tile.id])
                 }
                 return nil
