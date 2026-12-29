@@ -28,6 +28,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 PLIST
 cp -R ja.lproj en.lproj "$APP/Contents/Resources/"
 iconutil -c icns assets/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
-swiftc -O main.swift -o "$APP/Contents/MacOS/DockGlimpse" -framework AppKit -framework ApplicationServices -framework ServiceManagement
+# ユニバーサルバイナリ（Apple silicon / Intel両対応）
+swiftc -O main.swift -target arm64-apple-macos13.0 -o "$APP/Contents/MacOS/DockGlimpse-arm64" -framework AppKit -framework ApplicationServices -framework ServiceManagement
+swiftc -O main.swift -target x86_64-apple-macos13.0 -o "$APP/Contents/MacOS/DockGlimpse-x86_64" -framework AppKit -framework ApplicationServices -framework ServiceManagement
+lipo -create "$APP/Contents/MacOS/DockGlimpse-arm64" "$APP/Contents/MacOS/DockGlimpse-x86_64" -output "$APP/Contents/MacOS/DockGlimpse"
+rm "$APP/Contents/MacOS/DockGlimpse-arm64" "$APP/Contents/MacOS/DockGlimpse-x86_64"
 codesign --force --sign - "$APP"
 echo "built: ./$APP"

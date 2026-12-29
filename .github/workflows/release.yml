@@ -1,0 +1,19 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal app
+        run: |
+          ./build.sh
+          ditto -c -k --keepParent DockGlimpse.app "DockGlimpse-${{ github.ref_name }}.zip"
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: DockGlimpse-${{ github.ref_name }}.zip

@@ -56,6 +56,16 @@ cd DockGlimpse
 ./install.sh
 ```
 
+A prebuilt `DockGlimpse-vX.Y.zip` is available on the
+[Releases](https://github.com/makomako/DockGlimpse/releases) page.
+Unzip it into `~/Applications` and enable Accessibility permission.
+It is ad-hoc signed, so if Gatekeeper blocks the first launch,
+right-click and choose "Open".
+
+To build from source, building requires the Xcode Command Line Tools. If they are not
+installed, running `./install.sh` shows a dialog prompting you to
+install them; follow it, then run `./install.sh` again.
+
 This installs to `~/Applications/DockGlimpse.app` and launches it. Then
 turn DockGlimpse on in **System Settings > Privacy & Security >
 Accessibility**.

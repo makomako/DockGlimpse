@@ -54,6 +54,17 @@ cd DockGlimpse
 ./install.sh
 ```
 
+ビルド済みの `DockGlimpse-vX.Y.zip` が
+[Releases](https://github.com/makomako/DockGlimpse/releases) にあります。
+展開して `~/Applications` に入れ、アクセシビリティ許可をオンにしてください。
+ad-hoc署名のため初回起動でGatekeeperに止められたら、右クリック→「開く」で
+起動してください。
+
+ソースからビルドする場合は、ビルドにはXcode Command Line Toolsが必要です。未インストールの環境で
+`./install.sh` を実行すると、インストールを促すダイアログが出ます。
+指示に従ってインストールが終わったら、もう一度 `./install.sh` を
+実行してください。
+
 `~/Applications/DockGlimpse.app` にインストールされて起動します。
 起動後、**システム設定 > プライバシーとセキュリティ >
 アクセシビリティ** で DockGlimpse をオンにしてください。
