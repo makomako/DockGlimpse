@@ -758,18 +758,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         countItem.target = self
         countItem.state = UserDefaults.standard.bool(forKey: "showCount") ? .on : .off
         menu.addItem(countItem)
+        // アニメーション系はサブメニューにまとめる
+        let animationItem = NSMenuItem(title: L("menu.animation"), action: nil,
+                                       keyEquivalent: "")
+        let animationMenu = NSMenu()
         let bounceItem = NSMenuItem(title: L("menu.bounce"),
                                     action: #selector(toggleAnimateBounce(_:)),
                                     keyEquivalent: "")
         bounceItem.target = self
         bounceItem.state = UserDefaults.standard.bool(forKey: "animateBounce") ? .on : .off
-        menu.addItem(bounceItem)
+        animationMenu.addItem(bounceItem)
         let popItem = NSMenuItem(title: L("menu.pop"),
                                  action: #selector(togglePopNewBadge(_:)),
                                  keyEquivalent: "")
         popItem.target = self
         popItem.state = UserDefaults.standard.bool(forKey: "popNewBadge") ? .on : .off
-        menu.addItem(popItem)
+        animationMenu.addItem(popItem)
         let remindItem = NSMenuItem(title: L("menu.remind"), action: nil, keyEquivalent: "")
         let remindMenu = NSMenu()
         for minutes in [0, 5, 15, 30, 60] {
@@ -783,13 +787,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             remindMenu.addItem(item)
         }
         remindItem.submenu = remindMenu
-        menu.addItem(remindItem)
+        animationMenu.addItem(remindItem)
         let breatheItem = NSMenuItem(title: L("menu.breathing"),
                                      action: #selector(toggleBreathing(_:)),
                                      keyEquivalent: "")
         breatheItem.target = self
         breatheItem.state = UserDefaults.standard.bool(forKey: "breathing") ? .on : .off
-        menu.addItem(breatheItem)
+        animationMenu.addItem(breatheItem)
         let hoverItem = NSMenuItem(title: L("menu.hideNearPointer"),
                                    action: #selector(toggleHideNearPointer(_:)),
                                    keyEquivalent: "")
@@ -812,7 +816,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             transitionMenu.addItem(item)
         }
         transitionItem.submenu = transitionMenu
-        menu.addItem(transitionItem)
+        animationMenu.addItem(transitionItem)
+        animationItem.submenu = animationMenu
+        menu.addItem(animationItem)
         let intervalItem = NSMenuItem(title: L("menu.pollInterval"), action: nil, keyEquivalent: "")
         let intervalMenu = NSMenu()
         for value in [0.1, 0.2, 0.5, 1.0] {

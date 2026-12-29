@@ -56,25 +56,27 @@ cd DockGlimpse
 ./install.sh
 ```
 
-A prebuilt `DockGlimpse-vX.Y.zip` is available on the
-[Releases](https://github.com/makomako/DockGlimpse/releases) page.
-Unzip it into `~/Applications` and enable Accessibility permission.
-It is ad-hoc signed, so if Gatekeeper blocks the first launch,
-right-click and choose "Open".
-
-To build from source, building requires the Xcode Command Line Tools. If they are not
-installed, running `./install.sh` shows a dialog prompting you to
-install them; follow it, then run `./install.sh` again.
-
 This installs to `~/Applications/DockGlimpse.app` and launches it. Then
 turn DockGlimpse on in **System Settings > Privacy & Security >
 Accessibility**.
+
+Building requires the Xcode Command Line Tools. If they are not
+installed, running `./install.sh` shows a dialog prompting you to
+install them; follow it, then run `./install.sh` again.
 
 > **Note:** DockGlimpse is built with an ad-hoc signature, which changes
 > on every build, so `install.sh` resets the old Accessibility
 > permission each time it installs
 > (`tccutil reset Accessibility local.dockglimpse`). Turn the permission
 > back on after each update.
+
+A prebuilt `DockGlimpse-vX.Y.zip` is available on the
+[Releases](https://github.com/makomako/DockGlimpse/releases) page.
+Unzip it into `~/Applications` and enable Accessibility permission.
+It is ad-hoc signed, so Gatekeeper blocks the first launch. Try to open
+it once, then click "Open Anyway" in System Settings > Privacy &
+Security. If it stops working after updating from the zip, remove
+DockGlimpse from the Accessibility list and add it again.
 
 To remove it, run `./uninstall.sh`. It deletes the app, the login
 item registration, the Accessibility permission, and the settings

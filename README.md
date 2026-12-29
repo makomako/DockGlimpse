@@ -54,25 +54,27 @@ cd DockGlimpse
 ./install.sh
 ```
 
-ビルド済みの `DockGlimpse-vX.Y.zip` が
-[Releases](https://github.com/makomako/DockGlimpse/releases) にあります。
-展開して `~/Applications` に入れ、アクセシビリティ許可をオンにしてください。
-ad-hoc署名のため初回起動でGatekeeperに止められたら、右クリック→「開く」で
-起動してください。
-
-ソースからビルドする場合は、ビルドにはXcode Command Line Toolsが必要です。未インストールの環境で
-`./install.sh` を実行すると、インストールを促すダイアログが出ます。
-指示に従ってインストールが終わったら、もう一度 `./install.sh` を
-実行してください。
-
 `~/Applications/DockGlimpse.app` にインストールされて起動します。
 起動後、**システム設定 > プライバシーとセキュリティ >
 アクセシビリティ** で DockGlimpse をオンにしてください。
+
+ビルドにはXcode Command Line Toolsが必要です。未インストールの環境で
+`./install.sh` を実行すると、インストールを促すダイアログが出ます。
+指示に従ってインストールが終わったら、もう一度 `./install.sh` を
+実行してください。
 
 > **注意:** DockGlimpseはad-hoc署名でビルドされます。署名はビルドごとに
 > 変わるため、`install.sh` はインストールのたびに古いアクセシビリティ
 > 許可をリセットします（`tccutil reset Accessibility local.dockglimpse`）。
 > 更新のたびに、上の手順で許可をオンにし直してください。
+
+ビルド済みの `DockGlimpse-vX.Y.zip` が
+[Releases](https://github.com/makomako/DockGlimpse/releases) にあります。
+展開して `~/Applications` に入れ、アクセシビリティ許可をオンにしてください。
+ad-hoc署名のため、初回起動はGatekeeperに止められます。一度開こうとした後、
+「システム設定 > プライバシーとセキュリティ」で「このまま開く」を
+押してください。zipで更新した後に動かない場合は、アクセシビリティの
+一覧からDockGlimpseを削除して追加し直してください。
 
 削除は `./uninstall.sh` で行います。アプリ本体、ログイン項目の登録、
 アクセシビリティ許可、設定をまとめて消します
