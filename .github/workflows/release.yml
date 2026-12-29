@@ -1,7 +1,7 @@
 name: Release
 on:
   push:
-    tags: ["v*"]
+    tags: ["[0-9]*"]
 permissions:
   contents: write
 jobs:
@@ -9,11 +9,25 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Import signing certificate
+        env:
+          CERTIFICATE_P12_BASE64: ${{ secrets.CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+        run: |
+          echo "$CERTIFICATE_P12_BASE64" | base64 --decode > /tmp/cert.p12
+          security create-keychain -p actions build.keychain
+          security import /tmp/cert.p12 -k build.keychain -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security list-keychains -d user -s build.keychain $(security list-keychains -d user | tr -d '"')
+          security unlock-keychain -p actions build.keychain
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions build.keychain
+          rm /tmp/cert.p12
       - name: Build universal app
+        env:
+          SIGN_IDENTITY: "clovernotes Code Signing"
         run: |
           ./build.sh
-          ditto -c -k --keepParent DockGlimpse.app "DockGlimpse-${{ github.ref_name }}.zip"
+          ditto -c -k --keepParent DockGlimpse.app "DockGlimpse.${{ github.ref_name }}.zip"
       - name: Attach to release
         uses: softprops/action-gh-release@v2
         with:
-          files: DockGlimpse-${{ github.ref_name }}.zip
+          files: DockGlimpse.${{ github.ref_name }}.zip

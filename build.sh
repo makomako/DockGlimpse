@@ -12,8 +12,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>DockGlimpse</string>
     <key>CFBundleDisplayName</key><string>DockGlimpse</string>
     <key>CFBundleIdentifier</key><string>local.dockglimpse</string>
-    <key>CFBundleVersion</key><string>0.9</string>
-    <key>CFBundleShortVersionString</key><string>0.9</string>
+    <key>CFBundleVersion</key><string>1.0</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleExecutable</key><string>DockGlimpse</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -33,5 +33,5 @@ swiftc -O main.swift -target arm64-apple-macos13.0 -o "$APP/Contents/MacOS/DockG
 swiftc -O main.swift -target x86_64-apple-macos13.0 -o "$APP/Contents/MacOS/DockGlimpse-x86_64" -framework AppKit -framework ApplicationServices -framework ServiceManagement
 lipo -create "$APP/Contents/MacOS/DockGlimpse-arm64" "$APP/Contents/MacOS/DockGlimpse-x86_64" -output "$APP/Contents/MacOS/DockGlimpse"
 rm "$APP/Contents/MacOS/DockGlimpse-arm64" "$APP/Contents/MacOS/DockGlimpse-x86_64"
-codesign --force --sign - "$APP"
+codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"
 echo "built: ./$APP"

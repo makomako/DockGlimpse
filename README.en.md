@@ -70,10 +70,10 @@ install them; follow it, then run `./install.sh` again.
 > (`tccutil reset Accessibility local.dockglimpse`). Turn the permission
 > back on after each update.
 
-A prebuilt `DockGlimpse-vX.Y.zip` is available on the
+A prebuilt `DockGlimpse.X.Y.zip` is available on the
 [Releases](https://github.com/makomako/DockGlimpse/releases) page.
 Unzip it into `~/Applications` and enable Accessibility permission.
-It is ad-hoc signed, so Gatekeeper blocks the first launch. Try to open
+The release zip is signed with a self-signed certificate but not notarized, so Gatekeeper blocks the first launch. Try to open
 it once, then click "Open Anyway" in System Settings > Privacy &
 Security. If it stops working after updating from the zip, remove
 DockGlimpse from the Accessibility list and add it again.
@@ -127,8 +127,9 @@ and position each time, so the load stays small. Breathing changes only the wind
 - Only apps whose Dock tile currently shows a badge
 - Display in full-screen Spaces is not guaranteed
 - `AXStatusLabel` is not a public API; a macOS update may break it
-- Ad-hoc signed and not notarized; this is a build-it-yourself tool
-  and cannot be distributed on the App Store
+- The release zip is signed with a self-signed certificate but not
+  notarized; building from source uses an ad-hoc signature. It cannot
+  be distributed on the App Store
 
 ## Development
 

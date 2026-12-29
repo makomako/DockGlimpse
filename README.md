@@ -68,10 +68,10 @@ cd DockGlimpse
 > 許可をリセットします（`tccutil reset Accessibility local.dockglimpse`）。
 > 更新のたびに、上の手順で許可をオンにし直してください。
 
-ビルド済みの `DockGlimpse-vX.Y.zip` が
+ビルド済みの `DockGlimpse.X.Y.zip` が
 [Releases](https://github.com/makomako/DockGlimpse/releases) にあります。
 展開して `~/Applications` に入れ、アクセシビリティ許可をオンにしてください。
-ad-hoc署名のため、初回起動はGatekeeperに止められます。一度開こうとした後、
+Releasesのzipは自己署名証明書で署名していますが、公証はしていないため、初回起動はGatekeeperに止められます。一度開こうとした後、
 「システム設定 > プライバシーとセキュリティ」で「このまま開く」を
 押してください。zipで更新した後に動かない場合は、アクセシビリティの
 一覧からDockGlimpseを削除して追加し直してください。
@@ -123,8 +123,8 @@ ad-hoc署名のため、初回起動はGatekeeperに止められます。一度�
 - フルスクリーンSpaceでの表示は保証しません
 - `AXStatusLabel` は公開APIではありません。macOSの更新で
   動かなくなる可能性があります
-- ad-hoc署名のため、公証（notarization）はされていません。
-  自分でビルドして使う前提のツールです。App Storeでは配布できません
+- Releasesのzipは自己署名証明書で署名していますが、公証（notarization）はされていません。ソースからのビルドはad-hoc署名です。
+  App Storeでは配布できません
 
 ## 開発
 
