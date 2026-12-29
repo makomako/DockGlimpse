@@ -646,6 +646,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dotViews: [DotView] = []
     private var timer: Timer?
     private var animationTimer: Timer?
+    private var breathingTimer: Timer?
     private var axObserver: AXObserver?
     private var observedDockPID: pid_t = 0
     private var observedCacheStamp = Date.distantPast
@@ -710,6 +711,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             object: nil, queue: .main) { [weak self] _ in
             let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             self?.dotViews.forEach { $0.reduceMotion = reduce }
+            self?.updateBreathingTimer()
         }
         // ライト／ダーク切り替えでプリセット色（system color）を描き直す
         DistributedNotificationCenter.default().addObserver(
@@ -782,6 +784,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         remindItem.submenu = remindMenu
         menu.addItem(remindItem)
+        let breatheItem = NSMenuItem(title: L("menu.breathing"),
+                                     action: #selector(toggleBreathing(_:)),
+                                     keyEquivalent: "")
+        breatheItem.target = self
+        breatheItem.state = UserDefaults.standard.bool(forKey: "breathing") ? .on : .off
+        menu.addItem(breatheItem)
         let hoverItem = NSMenuItem(title: L("menu.hideNearPointer"),
                                    action: #selector(toggleHideNearPointer(_:)),
                                    keyEquivalent: "")
@@ -1049,6 +1057,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dotViews.forEach { $0.pinBorder = newValue }
     }
 
+    @objc private func toggleBreathing(_ sender: NSMenuItem) {
+        let newValue = !UserDefaults.standard.bool(forKey: "breathing")
+        UserDefaults.standard.set(newValue, forKey: "breathing")
+        sender.state = newValue ? .on : .off
+        updateBreathingTimer()
+    }
+
+    // 明滅（呼吸）は再描画せず、ウィンドウのalphaだけを0.1秒ごとに
+    // 段階的に変える。60fpsの常時描画にならず、合成も秒10回で済む。
+    // 濃さは設定不透明度の50%〜100%を3秒周期で往復する。
+    private func updateBreathingTimer() {
+        let active = UserDefaults.standard.bool(forKey: "breathing")
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && dotViews.contains { !$0.pins.isEmpty }
+        if active {
+            applyBreathingAlpha()
+            guard breathingTimer == nil else { return }
+            let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+                self?.applyBreathingAlpha()
+            }
+            timer.tolerance = 0.02
+            RunLoop.main.add(timer, forMode: .common)
+            breathingTimer = timer
+        } else {
+            breathingTimer?.invalidate()
+            breathingTimer = nil
+            windows.forEach { $0.alphaValue = 1 }
+        }
+    }
+
+    private func applyBreathingAlpha() {
+        let phase = Date().timeIntervalSince1970 * 2 * .pi / 3.0
+        let factor = 0.75 + 0.25 * sin(phase)
+        windows.forEach { $0.alphaValue = CGFloat(factor) }
+    }
+
     @objc private func toggleCatEars(_ sender: NSMenuItem) {
         let newValue = !UserDefaults.standard.bool(forKey: "catEars")
         UserDefaults.standard.set(newValue, forKey: "catEars")
@@ -1192,6 +1236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             windows.append(window)
             dotViews.append(view)
         }
+        updateBreathingTimer()
     }
 
     // 跳ね・トランジションの間だけ60fpsで再描画する。終わったら止める。
@@ -1285,6 +1330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             popStarts = [:]
             hasBadgeBaseline = false
             if dotViews.contains(where: { $0.isTransitioning }) { startAnimationTimer() }
+            updateBreathingTimer()
             return
         }
         let tiles = currentBadgedTiles()
@@ -1368,6 +1414,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             || dotViews.contains(where: { $0.isTransitioning }) {
             startAnimationTimer()
         }
+        updateBreathingTimer()
     }
 }
 
