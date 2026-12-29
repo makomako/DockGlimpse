@@ -87,7 +87,7 @@ Settings live in the pin menu-bar icon and are saved automatically.
 | Pin Border | Thin dark outline around pins | Off |
 | Cat Ears | Cat ears on the pin head | Off |
 | Remind | Bounce unchanged badges, more often the longer they sit (min. every 3 sec) (suppressed by Reduce Motion) | Off |
-| Breathing | Pin opacity cycles between 50% and 100% of the set opacity over 3 seconds. Only the window alpha changes, in 0.1 s steps, with no redraws, so it does not hold 60 fps (suppressed by Reduce Motion) | Off |
+| Breathing | Pins slowly fade in and out (3-second cycle, suppressed by Reduce Motion) | Off |
 | Launch at Login | Register as a login item | Off |
 
 Shorter polling intervals react faster to badge changes but load the
@@ -108,7 +108,7 @@ There is no network traffic. The tile list is cached, tile additions
 and removals are picked up immediately via Dock change notifications
 (AXObserver), and because badge changes themselves produce no
 notification, badges are detected by polling — reading only badge
-and position each time, so the load stays small.
+and position each time, so the load stays small. Breathing changes only the window alpha, in 0.1 s steps with no redraws, so it does not hold 60 fps; opacity cycles between 50% and 100% of the set opacity.
 
 ## Limitations
 
