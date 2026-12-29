@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+# 自己署名証明書があればそれで署名し、許可を引き継ぐ
+if security find-identity -p codesigning 2>/dev/null | grep -q "clovernotes Code Signing"; then
+    SIGN_IDENTITY="clovernotes Code Signing"
+    export SIGN_IDENTITY
+fi
 ./build.sh
 # 起動中の旧版が残っていると open が新版を起動しないことがある
 pkill -x DockGlimpse 2>/dev/null || true
@@ -15,7 +20,9 @@ rm -rf DockGlimpse.app
 # 「No such bundle identifier」で失敗することがある。
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 "$LSREGISTER" -f "$HOME/Applications/DockGlimpse.app" 2>/dev/null || true
-if tccutil reset Accessibility local.dockglimpse; then
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+    RESET_OK=1
+elif tccutil reset Accessibility local.dockglimpse; then
     RESET_OK=1
 else
     RESET_OK=0
