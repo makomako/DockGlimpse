@@ -86,7 +86,7 @@ Settings live in the pin menu-bar icon and are saved automatically.
 | Pin Color | Eight presets, app color, or the color panel | Red (Default) |
 | Pin Border | Thin dark outline around pins | Off |
 | Cat Ears | Cat ears on the pin head | Off |
-| Remind | Periodically bounce unchanged badges (suppressed by Reduce Motion) | Off |
+| Remind | Bounce unchanged badges, more often the longer they sit (suppressed by Reduce Motion) | Off |
 | Launch at Login | Register as a login item | Off |
 
 Shorter polling intervals react faster to badge changes but load the

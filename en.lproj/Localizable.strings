@@ -28,4 +28,4 @@
 "menu.catEars" = "Cat Ears";
 "menu.remind" = "Remind";
 "menu.remindOff" = "Off";
-"menu.remindMinutes" = "Every %d min";
+"menu.remindMinutes" = "After %d min";

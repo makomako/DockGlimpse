@@ -450,15 +450,8 @@ final class DotView: NSView {
         color.setFill()
         let path = NSBezierPath()
         if catEars {
-            // ネコ耳モードでは▼の代わりに、画面中央側へ曲がるしっぽ
-            path.move(to: NSPoint(x: x - 2, y: 2))
-            path.curve(to: NSPoint(x: x + 6, y: 15),
-                       controlPoint1: NSPoint(x: x - 4, y: 8),
-                       controlPoint2: NSPoint(x: x - 1, y: 14))
-            path.curve(to: NSPoint(x: x + 2, y: 2),
-                       controlPoint1: NSPoint(x: x + 2, y: 11),
-                       controlPoint2: NSPoint(x: x + 1, y: 6))
-            path.close()
+            // ネコ耳モードでは▼の代わりに、小さい●のボブテイル
+            path.appendOval(in: NSRect(x: x - 4, y: 2, width: 8, height: 8))
         } else {
             path.move(to: NSPoint(x: x - 6, y: 10))
             path.line(to: NSPoint(x: x + 6, y: 10))
@@ -557,18 +550,15 @@ final class DotView: NSView {
             case .right: return NSPoint(x: pin.point.x - v, y: pin.point.y + u)
             }
         }
-        // 先端。ネコ耳モードでは曲がったしっぽになる。
+        // 先端。ネコ耳モードではボブテイルになる。
         func tipPath(grow: CGFloat) -> NSBezierPath {
             let path = NSBezierPath()
             if catEars {
-                // 細いS字のしっぽ。先端は少し横へ流れる。
-                path.move(to: local(-1 - grow, gap + 4))
-                path.curve(to: local(6, 1 - grow),
-                           controlPoint1: local(-4 - grow, 7),
-                           controlPoint2: local(-1, 1))
-                path.curve(to: local(2 + grow, gap + 4),
-                           controlPoint1: local(2, 5),
-                           controlPoint2: local(1 + grow, 9))
+                // 小さい●のボブテイル。頭と少し重なる位置に置く。
+                let center = local(0, 5)
+                let r = 4 + grow
+                path.appendOval(in: NSRect(x: center.x - r, y: center.y - r,
+                                           width: r * 2, height: r * 2))
             } else {
                 path.move(to: local(-5 - grow, gap + 4))
                 path.line(to: local(5 + grow, gap + 4))
@@ -675,6 +665,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var bounceStarts: [String: Date] = [:]
     // リマインド用。バッジが最後に変わった時刻（タイルごと）
     private var lastBadgeChange: [String: Date] = [:]
+    // リマインドの現在間隔（秒）。跳ねるたび半分になり、下限3秒
+    private var remindIntervals: [String: Double] = [:]
+    private var lastRemind: [String: Date] = [:]
     private var popStarts: [String: Date] = [:]
     private var hasBadgeBaseline = false
 
@@ -1216,7 +1209,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if !bouncing { strongSelf.bounceStarts = [:] }
             if !popping { strongSelf.popStarts = [:] }
             strongSelf.dotViews.forEach { $0.advanceTransitions(dt: 1.0 / 60) }
-            if !bouncing, !popping, !strongSelf.dotViews.contains(where: { $0.isTransitioning }) {
+            if !bouncing, !popping,
+               !strongSelf.dotViews.contains(where: { $0.isTransitioning }) {
                 strongSelf.animationTimer?.invalidate()
                 strongSelf.animationTimer = nil
             }
@@ -1305,6 +1299,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let popEnabled = UserDefaults.standard.bool(forKey: "popNewBadge")
             for (id, badge) in currentBadges where previousBadges[id] != badge {
                 lastBadgeChange[id] = now
+                remindIntervals[id] = nil
+                lastRemind[id] = nil
                 if previousBadges[id] == nil, popEnabled {
                     // 新規バッジ（0→n）は跳ねではなくポップさせる
                     popStarts[id] = now
@@ -1318,13 +1314,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             lastBadgeChange[id] = now
         }
         lastBadgeChange = lastBadgeChange.filter { currentBadges[$0.key] != nil }
-        // リマインド: しばらく変わっていないバッジを小さく跳ねさせる
+        remindIntervals = remindIntervals.filter { currentBadges[$0.key] != nil }
+        lastRemind = lastRemind.filter { currentBadges[$0.key] != nil }
+        // リマインド: 放置が長いほど間隔を詰める（半分ずつ、下限3秒）
         let remindMinutes = UserDefaults.standard.integer(forKey: "remindMinutes")
         if remindMinutes > 0 {
-            for (id, changed) in lastBadgeChange
-            where now.timeIntervalSince(changed) >= Double(remindMinutes) * 60 {
-                bounceStarts[id] = now
-                lastBadgeChange[id] = now
+            for (id, changed) in lastBadgeChange {
+                let interval = remindIntervals[id] ?? Double(remindMinutes) * 60
+                let since = lastRemind[id] ?? changed
+                if now.timeIntervalSince(since) >= interval {
+                    bounceStarts[id] = now
+                    lastRemind[id] = now
+                    remindIntervals[id] = max(3, interval / 2)
+                }
             }
         }
         previousBadges = currentBadges
